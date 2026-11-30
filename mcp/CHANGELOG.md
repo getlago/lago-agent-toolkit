@@ -4,6 +4,8 @@ All notable changes to `lago-mcp-server` are documented here.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-30
+
 ### Security — HTTP (sse) mode requires a per-request API key
 
 - Requests to `/mcp` without an API key now get `401 Unauthorized`. The
