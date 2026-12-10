@@ -10,8 +10,8 @@
 # reproducible. Renovate (getlago/lago-packages renovate/lago-bases) moves tag
 # and digest together when a newer base is published; the base refresh
 # rebuilds deployed tags with a newer RUNTIME_IMAGE in between.
-ARG BUILD_IMAGE=ghcr.io/getlago/mcp-server-build:20261119-r2089@sha256:d981a3d42dca38606b03b282739de777974ff9925b71d7ea7374542c284cd503
-ARG RUNTIME_IMAGE=ghcr.io/getlago/mcp-server-base:20261119-r2088@sha256:8b28f38729b04154e385804f96c9f539dbeb85f5d02bc41f573bcc4da1876876
+ARG BUILD_IMAGE=ghcr.io/getlago/mcp-server-build:20261210-r3359@sha256:c871bdb8858e64e88dede217ddcb182f06afee46b2b4a380d610fe39a70f9cfd
+ARG RUNTIME_IMAGE=ghcr.io/getlago/mcp-server-base:20261210-r3358@sha256:03c370d923a379ecc62555188fdbcd32fb9bd71169959fb8e89a5d54d7351615
 
 # ---------------------------------------------------------------------------
 # Build stage. rust, build-base, pkgconf and the OpenSSL 3.6 headers all come
