@@ -67,13 +67,22 @@ async fn spawn_mcp(env: &[(&str, &str)]) -> (McpProcess, String) {
 }
 
 async fn post_tool(url: &str, tool: &str, headers: &[(&str, &str)]) -> reqwest::Response {
+    post_mcp(
+        url,
+        json!({"jsonrpc":"2.0", "id":1, "method":"tools/call",
+            "params":{"name":tool,"arguments":{}}}),
+        headers,
+    )
+    .await
+}
+
+async fn post_mcp(url: &str, body: Value, headers: &[(&str, &str)]) -> reqwest::Response {
     let mut request = Client::new()
         .post(url)
         .timeout(Duration::from_secs(10))
         .header("Accept", "application/json, text/event-stream")
         .header("MCP-Protocol-Version", "2025-03-26")
-        .json(&json!({"jsonrpc":"2.0", "id":1, "method":"tools/call",
-            "params":{"name":tool,"arguments":{}}}));
+        .json(&body);
     for (name, value) in headers {
         request = request.header(*name, *value);
     }
@@ -81,13 +90,11 @@ async fn post_tool(url: &str, tool: &str, headers: &[(&str, &str)]) -> reqwest::
 }
 
 async fn call_tool(url: &str, tool: &str, headers: &[(&str, &str)]) -> Value {
-    let body = post_tool(url, tool, headers)
-        .await
-        .error_for_status()
-        .unwrap()
-        .text()
-        .await
-        .unwrap();
+    mcp_result(post_tool(url, tool, headers).await).await
+}
+
+async fn mcp_result(response: reqwest::Response) -> Value {
+    let body = response.error_for_status().unwrap().text().await.unwrap();
     let message: Value = serde_json::from_str(&body).unwrap_or_else(|_| {
         serde_json::from_str(
             body.lines()
@@ -98,6 +105,70 @@ async fn call_tool(url: &str, tool: &str, headers: &[(&str, &str)]) -> Value {
     });
     assert!(message.get("error").is_none(), "{message}");
     message["result"].clone()
+}
+
+#[tokio::test]
+async fn invoice_and_payment_creates_are_not_replayed_after_disconnect() {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+
+    let api = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let api_url = format!("http://{}/api/v1", api.local_addr().unwrap());
+    let (_process, url) = start_mcp(&api_url, None).await;
+    let headers = &[("x-api-key", "test-key")];
+    for (tool, path, args) in [
+        (
+            "create_invoice",
+            "invoices",
+            json!({
+                "external_customer_id": "customer", "currency": "USD",
+                "fees": [{"add_on_code": "setup", "units": 1}]
+            }),
+        ),
+        (
+            "create_payment",
+            "payments",
+            json!({
+                "invoice_id": "00000000-0000-0000-0000-000000000001",
+                "amount_cents": 500, "reference": "test-payment"
+            }),
+        ),
+    ] {
+        let body = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call",
+            "params":{"name":tool,"arguments":args}});
+        // Keep accepting requests until the full MCP response stream ends.
+        let call = async { mcp_result(post_mcp(&url, body, headers).await).await };
+        tokio::pin!(call);
+        let mut attempts = 0;
+        let result = loop {
+            tokio::select! {
+                result = &mut call => break result,
+                connection = api.accept() => {
+                    let (stream, _) = connection.unwrap();
+                    let mut line = String::new();
+                    let mut reader = BufReader::new(stream);
+                    reader.read_line(&mut line).await.unwrap();
+                    assert!(line.starts_with(&format!("POST /api/v1/{path} ")), "{line}");
+                    attempts += 1;
+                    // Drop the connection after receiving the POST, without replying.
+                }
+            }
+        };
+        assert_eq!(result["isError"], true, "{tool}");
+        assert_eq!(attempts, 1, "{tool}");
+    }
+}
+
+#[tokio::test]
+async fn invoice_and_payment_creates_advertise_non_idempotency() {
+    let api = MockServer::start().await;
+    let (_process, url) = start_mcp(&api.uri(), None).await;
+    let body = json!({"jsonrpc":"2.0", "id":1, "method":"tools/list"});
+    let result = mcp_result(post_mcp(&url, body, &[("x-api-key", "test-key")]).await).await;
+    let tools = result["tools"].as_array().unwrap();
+    for name in ["create_invoice", "create_payment"] {
+        let tool = tools.iter().find(|t| t["name"] == name).unwrap();
+        assert_eq!(tool["annotations"]["idempotentHint"], false, "{name}");
+    }
 }
 
 #[tokio::test]

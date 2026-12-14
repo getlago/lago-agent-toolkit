@@ -4,6 +4,12 @@ All notable changes to `lago-mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `create_invoice` and `create_payment` no longer resend a POST after a transport
+  error. Both tools now advertise `idempotentHint: false`. If a response is lost,
+  check Lago before submitting another call, since the first may have succeeded.
+
 ## [0.2.2] - 2026-11-30
 
 ### Security — HTTP (sse) mode requires a per-request API key
