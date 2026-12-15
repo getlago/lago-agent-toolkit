@@ -4,6 +4,13 @@ All notable changes to `lago-mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Fixed — Customers linked to an integration other than NetSuite or Anrok
+
+- `lago-client` 0.1.27 and `lago-types` 0.1.26 accept every integration type and
+  payment provider of the API, including ones added later, such as QuickBooks.
+  Before, one customer linked to Xero, Avalara, HubSpot or Salesforce made
+  `get_customer`, `list_customers` and the invoice tools that return the customer fail.
+
 ## [0.2.2] - 2026-11-30
 
 ### Security — HTTP (sse) mode requires a per-request API key

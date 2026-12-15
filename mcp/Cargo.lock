@@ -998,9 +998,9 @@ dependencies = [
 
 [[package]]
 name = "lago-client"
-version = "0.1.26"
+version = "0.1.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "045252665bada82f2bd361f2efab7d1d20b9a929eef02e450a3780dfc3e74c24"
+checksum = "450db4d5f04199d3b251c784139c53feabfbaddeddea3211086db4d6617be078"
 dependencies = [
  "anyhow",
  "lago-types",
@@ -1041,9 +1041,9 @@ dependencies = [
 
 [[package]]
 name = "lago-types"
-version = "0.1.25"
+version = "0.1.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "236ee8684a8031da12bb9424ead3a88f17b9dc9bc5611fd9db5e96fa23f16fb3"
+checksum = "d9156310eeb636def364d5edc601106f01cc558b9279dadd3935299b448b28ea"
 dependencies = [
  "chrono",
  "reqwest",
