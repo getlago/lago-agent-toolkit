@@ -4,6 +4,8 @@ All notable changes to `lago-mcp-server` are documented here.
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-16
+
 ### Fixed — Retrying writes that may have succeeded
 
 - Tools using `lago-client` no longer retry transport errors, including on reads.
