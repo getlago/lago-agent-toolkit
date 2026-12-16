@@ -8,7 +8,7 @@ use lago_types::{
     requests::applied_coupon::{ApplyCouponInput, ApplyCouponRequest, ListAppliedCouponsRequest},
 };
 
-use crate::tools::{create_lago_client, error_result, success_result};
+use crate::tools::{create_lago_client, error_result, success_result, write_error_message};
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ListAppliedCouponsArgs {
@@ -139,7 +139,7 @@ impl AppliedCouponService {
                 Ok(success_result(&result))
             }
             Err(e) => {
-                let error_message = format!("Failed to apply coupon: {e}");
+                let error_message = write_error_message(&e, "apply coupon", "list_applied_coupons");
                 tracing::error!("{error_message}");
                 Ok(error_result(error_message))
             }

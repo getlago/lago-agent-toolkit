@@ -108,17 +108,18 @@ async fn mcp_result(response: reqwest::Response) -> Value {
 }
 
 #[tokio::test]
-async fn invoice_and_payment_creates_are_not_replayed_after_disconnect() {
+async fn writes_are_not_replayed_after_disconnect() {
     use tokio::io::{AsyncBufReadExt, BufReader};
 
     let api = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let api_url = format!("http://{}/api/v1", api.local_addr().unwrap());
     let (_process, url) = start_mcp(&api_url, None).await;
     let headers = &[("x-api-key", "test-key")];
-    for (tool, path, args) in [
+    for (tool, path, lookup, args) in [
         (
             "create_invoice",
             "invoices",
+            "list_customer_invoices",
             json!({
                 "external_customer_id": "customer", "currency": "USD",
                 "fees": [{"add_on_code": "setup", "units": 1}]
@@ -127,10 +128,27 @@ async fn invoice_and_payment_creates_are_not_replayed_after_disconnect() {
         (
             "create_payment",
             "payments",
+            "list_customer_payments",
             json!({
                 "invoice_id": "00000000-0000-0000-0000-000000000001",
                 "amount_cents": 500, "reference": "test-payment"
             }),
+        ),
+        (
+            "create_credit_note",
+            "credit_notes",
+            "list_credit_notes",
+            json!({
+                "invoice_id": "00000000-0000-0000-0000-000000000001",
+                "reason": "other", "credit_amount_cents": 100, "refund_amount_cents": 0,
+                "items": [{"fee_id": "00000000-0000-0000-0000-000000000002", "amount_cents": 100}]
+            }),
+        ),
+        (
+            "apply_coupon",
+            "applied_coupons",
+            "list_applied_coupons",
+            json!({"external_customer_id": "customer", "coupon_code": "discount"}),
         ),
     ] {
         let body = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call",
@@ -155,17 +173,50 @@ async fn invoice_and_payment_creates_are_not_replayed_after_disconnect() {
         };
         assert_eq!(result["isError"], true, "{tool}");
         assert_eq!(attempts, 1, "{tool}");
+        let message = result["content"][0]["text"].as_str().unwrap();
+        assert!(message.contains("outcome is unknown"), "{tool}: {message}");
+        assert!(message.contains(lookup), "{tool}: {message}");
     }
 }
 
 #[tokio::test]
-async fn invoice_and_payment_creates_advertise_non_idempotency() {
+async fn api_rejections_keep_the_failure_message() {
+    let api = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/payments"))
+        .respond_with(ResponseTemplate::new(422).set_body_string("invalid amount"))
+        .expect(1)
+        .mount(&api)
+        .await;
+    let (_process, url) = start_mcp(&format!("{}/api/v1", api.uri()), None).await;
+    let body = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call",
+    "params":{"name":"create_payment","arguments":{
+        "invoice_id":"00000000-0000-0000-0000-000000000001",
+        "amount_cents":500, "reference":"test-payment"
+    }}});
+    let result = mcp_result(post_mcp(&url, body, &[("x-api-key", "test-key")]).await).await;
+    assert_eq!(result["isError"], true);
+    let message = result["content"][0]["text"].as_str().unwrap();
+    assert!(
+        message.starts_with("Failed to create payment:"),
+        "{message}"
+    );
+    assert!(message.contains("invalid amount"), "{message}");
+}
+
+#[tokio::test]
+async fn writes_advertise_non_idempotency() {
     let api = MockServer::start().await;
     let (_process, url) = start_mcp(&api.uri(), None).await;
     let body = json!({"jsonrpc":"2.0", "id":1, "method":"tools/list"});
     let result = mcp_result(post_mcp(&url, body, &[("x-api-key", "test-key")]).await).await;
     let tools = result["tools"].as_array().unwrap();
-    for name in ["create_invoice", "create_payment"] {
+    for name in [
+        "create_invoice",
+        "create_payment",
+        "create_credit_note",
+        "apply_coupon",
+    ] {
         let tool = tools.iter().find(|t| t["name"] == name).unwrap();
         assert_eq!(tool["annotations"]["idempotentHint"], false, "{name}");
     }

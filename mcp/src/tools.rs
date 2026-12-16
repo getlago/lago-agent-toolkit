@@ -19,6 +19,7 @@ use lago_client::{
     Config, ConfigBuilder, Credentials, EnvironmentRegionProvider, LagoClient, Region,
     RegionProvider, RetryConfig, RetryMode,
 };
+use lago_types::error::LagoError;
 use rmcp::{
     RoleServer,
     model::{CallToolResult, ContentBlock},
@@ -100,7 +101,13 @@ pub async fn get_lago_api_config(
 fn lago_client_config(
     context: &RequestContext<RoleServer>,
 ) -> Result<ConfigBuilder, CallToolResult> {
-    let mut builder = Config::builder();
+    // lago-client 0.1.27 checks only max_attempts on send errors, even
+    // with retries off. A lost response does not mean a write failed.
+    let retry = RetryConfig::builder()
+        .mode(RetryMode::Off)
+        .max_attempts(0)
+        .build();
+    let mut builder = Config::builder().retry_config(retry);
     if let Some(parts) = context.extensions.get::<Parts>() {
         let LagoApiConfig { api_key, base_url } = http_api_config(parts)?;
         builder = builder
@@ -116,17 +123,13 @@ pub async fn create_lago_client(
     Ok(LagoClient::new(lago_client_config(context)?.build()))
 }
 
-fn single_attempt_client(
-    context: &RequestContext<RoleServer>,
-) -> Result<LagoClient, CallToolResult> {
-    // lago-client 0.1.26 checks only max_attempts on transport errors, even
-    // with retries off. A lost response does not mean the write failed.
-    let retry = RetryConfig::builder()
-        .mode(RetryMode::Off)
-        .max_attempts(0)
-        .build();
-    let config = lago_client_config(context)?.retry_config(retry).build();
-    Ok(LagoClient::new(config))
+fn write_error_message(error: &LagoError, action: &str, lookup: &str) -> String {
+    match error {
+        LagoError::Http(source) => format!(
+            "The outcome is unknown. Check {lookup} before retrying. Transport error: {source}"
+        ),
+        _ => format!("Failed to {action}: {error}"),
+    }
 }
 
 pub fn success_result<T: Serialize>(data: &T) -> CallToolResult {

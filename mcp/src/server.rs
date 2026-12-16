@@ -523,7 +523,8 @@ impl LagoMcpServer {
     }
 
     #[tool(
-        description = "Apply a coupon to a customer. Use this to give discounts before or during a subscription."
+        description = "Apply a coupon to a customer. Use this to give discounts before or during a subscription.",
+        annotations(idempotent_hint = false)
     )]
     pub async fn apply_coupon(
         &self,
@@ -640,7 +641,8 @@ impl LagoMcpServer {
     }
 
     #[tool(
-        description = "Create a credit note for an invoice. Credit notes are used to refund or credit customers for invoices. Specify the invoice ID, reason, amounts, and line items to credit."
+        description = "Create a credit note for an invoice. Credit notes are used to refund or credit customers for invoices. Specify the invoice ID, reason, amounts, and line items to credit.",
+        annotations(idempotent_hint = false)
     )]
     pub async fn create_credit_note(
         &self,
