@@ -4,6 +4,26 @@ All notable changes to `lago-mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Fixed — Customers linked to an integration other than NetSuite or Anrok
+
+- `lago-client` 0.1.27 and `lago-types` 0.1.26 accept every integration type and
+  payment provider of the API, including ones added later, such as QuickBooks.
+  Before, one customer linked to Xero, Avalara, HubSpot or Salesforce made
+  `get_customer`, `list_customers` and the invoice tools that return the customer fail.
+- Plans with fixed charges can be read: the API sends the fixed charge `units` as
+  a decimal string, which the previous `lago-types` refused.
+
+### Changed — Tool output
+
+- Fixed charge `units` is now a string (for example `"20.0"`), as in the API.
+- Invoices add `progressive_billing_trigger`, `total_due_amount_cents`,
+  `total_paid_amount_cents`, `total_offsetted_credit_note_amount_cents`, `voided_at`
+  and `xml_url`. Fees add `progressive_billing_credit_amount_cents`. Payments add
+  `invoice_numbers`.
+- The payment tools now need Lago 1.44.0 or later, the first version that sends
+  `invoice_numbers`. On an older self-hosted instance they return an error, and
+  `create_payment` does so after the payment is created.
+
 ## [0.2.2] - 2026-11-30
 
 ### Security — HTTP (sse) mode requires a per-request API key
