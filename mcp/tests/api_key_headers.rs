@@ -179,12 +179,11 @@ async fn writes_are_not_replayed_after_disconnect() {
     }
 }
 
-#[tokio::test]
-async fn api_rejections_keep_the_failure_message() {
+async fn payment_error_message(status: u16, response_body: &str) -> String {
     let api = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/api/v1/payments"))
-        .respond_with(ResponseTemplate::new(422).set_body_string("invalid amount"))
+        .respond_with(ResponseTemplate::new(status).set_body_string(response_body))
         .expect(1)
         .mount(&api)
         .await;
@@ -196,7 +195,26 @@ async fn api_rejections_keep_the_failure_message() {
     }}});
     let result = mcp_result(post_mcp(&url, body, &[("x-api-key", "test-key")]).await).await;
     assert_eq!(result["isError"], true);
-    let message = result["content"][0]["text"].as_str().unwrap();
+    result["content"][0]["text"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn unreadable_success_leaves_payment_outcome_unknown() {
+    let message = payment_error_message(201, r#"{"payment":"#).await;
+    assert!(message.contains("outcome is unknown"), "{message}");
+    assert!(message.contains("list_customer_payments"), "{message}");
+}
+
+#[tokio::test]
+async fn gateway_timeout_leaves_payment_outcome_unknown() {
+    let message = payment_error_message(504, "Gateway Timeout").await;
+    assert!(message.contains("outcome is unknown"), "{message}");
+    assert!(message.contains("list_customer_payments"), "{message}");
+}
+
+#[tokio::test]
+async fn api_rejections_keep_the_failure_message() {
+    let message = payment_error_message(422, "invalid amount").await;
     assert!(
         message.starts_with("Failed to create payment:"),
         "{message}"

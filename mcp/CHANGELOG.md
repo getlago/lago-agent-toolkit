@@ -4,13 +4,15 @@ All notable changes to `lago-mcp-server` are documented here.
 
 ## [Unreleased]
 
-### Fixed — Duplicate writes after a lost response
+### Fixed — Retrying writes that may have succeeded
 
 - Tools using `lago-client` no longer retry transport errors, including on reads.
   This prevents a single call from sending a write twice.
 - `create_invoice`, `create_payment`, `create_credit_note` and `apply_coupon`
-  advertise `idempotentHint: false`. On a transport error they report an unknown
-  outcome and name the tool to check before retrying.
+  advertise `idempotentHint: false`. If the connection drops, a successful
+  response cannot be parsed, or the API returns a 5xx, they report an unknown
+  outcome and name the tool to check before retrying. A 4xx still reports the
+  API rejection.
 
 ### Fixed — Customers linked to an integration other than NetSuite or Anrok
 

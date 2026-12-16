@@ -124,12 +124,15 @@ pub async fn create_lago_client(
 }
 
 fn write_error_message(error: &LagoError, action: &str, lookup: &str) -> String {
-    match error {
-        LagoError::Http(source) => format!(
-            "The outcome is unknown. Check {lookup} before retrying. Transport error: {source}"
-        ),
-        _ => format!("Failed to {action}: {error}"),
-    }
+    let detail = match error {
+        LagoError::Http(source) => format!("Transport error: {source}"),
+        LagoError::Serialization(_)
+        | LagoError::Api {
+            status: 500..=599, ..
+        } => error.to_string(),
+        _ => return format!("Failed to {action}: {error}"),
+    };
+    format!("The outcome is unknown. Check {lookup} before retrying. {detail}")
 }
 
 pub fn success_result<T: Serialize>(data: &T) -> CallToolResult {
