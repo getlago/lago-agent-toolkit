@@ -153,7 +153,8 @@ impl LagoMcpServer {
     #[tool(
         description = "Create a one-off invoice for a customer with add-on charges. Use this to bill customers for one-time fees like setup charges, consulting hours, or any non-recurring charges. \
             Each fee can carry a service period describing the dates the charge covers, via `from_datetime` and `to_datetime` (ISO 8601 datetimes in UTC). \
-            The service period is optional, but both boundaries must be set together — sending only one is rejected."
+            The service period is optional, but both boundaries must be set together — sending only one is rejected. If the response is lost, check whether the invoice was created before retrying.",
+        annotations(idempotent_hint = false)
     )]
     pub async fn create_invoice(
         &self,
@@ -522,7 +523,8 @@ impl LagoMcpServer {
     }
 
     #[tool(
-        description = "Apply a coupon to a customer. Use this to give discounts before or during a subscription."
+        description = "Apply a coupon to a customer. Use this to give discounts before or during a subscription.",
+        annotations(idempotent_hint = false)
     )]
     pub async fn apply_coupon(
         &self,
@@ -639,7 +641,8 @@ impl LagoMcpServer {
     }
 
     #[tool(
-        description = "Create a credit note for an invoice. Credit notes are used to refund or credit customers for invoices. Specify the invoice ID, reason, amounts, and line items to credit."
+        description = "Create a credit note for an invoice. Credit notes are used to refund or credit customers for invoices. Specify the invoice ID, reason, amounts, and line items to credit.",
+        annotations(idempotent_hint = false)
     )]
     pub async fn create_credit_note(
         &self,
@@ -751,7 +754,8 @@ impl LagoMcpServer {
     }
 
     #[tool(
-        description = "Create a manual payment for an invoice. Use this to record payments made outside of Lago's payment providers."
+        description = "Create a manual payment for an invoice. Use this to record payments made outside of Lago's payment providers. If the response is lost, check whether the payment was created before retrying.",
+        annotations(idempotent_hint = false)
     )]
     pub async fn create_payment(
         &self,

@@ -15,7 +15,7 @@ use lago_types::{
     },
 };
 
-use crate::tools::{create_lago_client, error_result, success_result};
+use crate::tools::{create_lago_client, error_result, success_result, write_error_message};
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ListInvoicesArgs {
@@ -595,7 +595,8 @@ impl InvoiceService {
                 Ok(success_result(&result))
             }
             Err(e) => {
-                let error_message = format!("Failed to create invoice: {e}");
+                let error_message =
+                    write_error_message(&e, "create invoice", "list_customer_invoices");
                 tracing::error!("{error_message}");
                 Ok(error_result(error_message))
             }

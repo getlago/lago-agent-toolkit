@@ -9,7 +9,7 @@ use lago_types::requests::credit_note::{
     GetCreditNoteRequest, ListCreditNotesRequest, UpdateCreditNoteInput, UpdateCreditNoteRequest,
 };
 
-use crate::tools::{create_lago_client, error_result, success_result};
+use crate::tools::{create_lago_client, error_result, success_result, write_error_message};
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ListCreditNotesArgs {
@@ -252,7 +252,8 @@ impl CreditNoteService {
                 Ok(success_result(&result))
             }
             Err(e) => {
-                let error_message = format!("Failed to create credit note: {e}");
+                let error_message =
+                    write_error_message(&e, "create credit note", "list_credit_notes");
                 tracing::error!(
                     invoice_id = %args.invoice_id,
                     error = %e,

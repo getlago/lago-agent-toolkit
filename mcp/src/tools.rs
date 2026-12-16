@@ -16,8 +16,10 @@ pub mod subscription;
 
 use axum::http::{HeaderMap, header::AUTHORIZATION, request::Parts};
 use lago_client::{
-    Config, Credentials, EnvironmentRegionProvider, LagoClient, Region, RegionProvider,
+    Config, ConfigBuilder, Credentials, EnvironmentRegionProvider, LagoClient, Region,
+    RegionProvider, RetryConfig, RetryMode,
 };
+use lago_types::error::LagoError;
 use rmcp::{
     RoleServer,
     model::{CallToolResult, ContentBlock},
@@ -96,22 +98,41 @@ pub async fn get_lago_api_config(
     Ok(LagoApiConfig { api_key, base_url })
 }
 
+fn lago_client_config(
+    context: &RequestContext<RoleServer>,
+) -> Result<ConfigBuilder, CallToolResult> {
+    // lago-client 0.1.27 checks only max_attempts on send errors, even
+    // with retries off. A lost response does not mean a write failed.
+    let retry = RetryConfig::builder()
+        .mode(RetryMode::Off)
+        .max_attempts(0)
+        .build();
+    let mut builder = Config::builder().retry_config(retry);
+    if let Some(parts) = context.extensions.get::<Parts>() {
+        let LagoApiConfig { api_key, base_url } = http_api_config(parts)?;
+        builder = builder
+            .credentials(Credentials::new(api_key))
+            .region(Region::Custom(base_url));
+    }
+    Ok(builder)
+}
+
 pub async fn create_lago_client(
     context: &RequestContext<RoleServer>,
 ) -> Result<LagoClient, CallToolResult> {
-    if let Some(parts) = context.extensions.get::<Parts>() {
-        let LagoApiConfig { api_key, base_url } = http_api_config(parts)?;
-        let config = Config::builder()
-            .credentials(Credentials::new(api_key))
-            .region(Region::Custom(base_url))
-            .build();
-        return Ok(LagoClient::new(config));
-    }
+    Ok(LagoClient::new(lago_client_config(context)?.build()))
+}
 
-    LagoClient::from_env().map_err(|e| {
-        let error_message = format!("Failed to create lago client: {e}");
-        error_result(error_message)
-    })
+fn write_error_message(error: &LagoError, action: &str, lookup: &str) -> String {
+    let detail = match error {
+        LagoError::Http(source) => format!("Transport error: {source}"),
+        LagoError::Serialization(_)
+        | LagoError::Api {
+            status: 500..=599, ..
+        } => error.to_string(),
+        _ => return format!("Failed to {action}: {error}"),
+    };
+    format!("The outcome is unknown. Check {lookup} before retrying. {detail}")
 }
 
 pub fn success_result<T: Serialize>(data: &T) -> CallToolResult {

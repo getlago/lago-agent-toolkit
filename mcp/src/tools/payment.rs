@@ -11,7 +11,7 @@ use lago_types::{
     },
 };
 
-use crate::tools::{create_lago_client, error_result, success_result};
+use crate::tools::{create_lago_client, error_result, success_result, write_error_message};
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ListPaymentsArgs {
@@ -233,7 +233,8 @@ impl PaymentService {
                 Ok(success_result(&result))
             }
             Err(e) => {
-                let error_message = format!("Failed to create payment: {e}");
+                let error_message =
+                    write_error_message(&e, "create payment", "list_customer_payments");
                 tracing::error!("{error_message}");
                 Ok(error_result(error_message))
             }
