@@ -478,3 +478,68 @@ async fn header_key_is_used_when_lago_api_url_is_unset() {
         api.verify().await;
     }
 }
+
+fn customer_linked_to(provider: &str) -> Value {
+    json!({
+        "lago_id": "1a901a90-1a90-1a90-1a90-1a901a901a90",
+        "external_id": format!("customer-{provider}"),
+        "billing_entity_code": "default",
+        "account_type": "customer",
+        "applicable_timezone": "UTC",
+        "created_at": "2026-12-15T14:14:10Z",
+        "updated_at": "2026-12-15T14:14:10Z",
+        "finalize_zero_amount_invoice": "inherit",
+        "skip_invoice_custom_sections": false,
+        "billing_configuration": {},
+        "shipping_address": {},
+        "metadata": [],
+        "integration_customers": [{
+            "lago_id": "2b902b90-2b90-2b90-2b90-2b902b902b90",
+            "type": provider,
+            "integration_code": "my_integration",
+            "external_customer_id": "external-1",
+            "sync_with_provider": true
+        }]
+    })
+}
+
+#[tokio::test]
+async fn customers_linked_to_any_integration_are_listed() {
+    // "new_provider" stands for a type added to the API after the locked lago-types.
+    let providers = [
+        "netsuite",
+        "anrok",
+        "avalara",
+        "xero",
+        "hubspot",
+        "salesforce",
+        "quickbooks",
+        "new_provider",
+    ];
+    let api = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/customers"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "customers": providers.map(customer_linked_to),
+            "meta": {"current_page":1,"total_pages":1,"total_count":8,"next_page":null,"prev_page":null}
+        })))
+        .mount(&api)
+        .await;
+    let (_process, url) = start_mcp(&format!("{}/api/v1", api.uri()), None).await;
+
+    let result = call_tool(&url, "list_customers", &[("x-api-key", "test-key")]).await;
+
+    assert!(!result["isError"].as_bool().unwrap_or(false), "{result}");
+    let body: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    let listed: Vec<&str> = body["customers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|customer| {
+            customer["integration_customers"][0]["integration_type"]
+                .as_str()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(listed, providers);
+}
