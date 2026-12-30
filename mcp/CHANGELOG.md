@@ -4,6 +4,12 @@ All notable changes to `lago-mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Fixed — Retried usage events billed twice
+
+- `create_event` now tells the caller to reuse the same `transaction_id` when it
+  retries an event. It only asked for a unique value before, so a retry could send a
+  new one and Lago would count the usage twice.
+
 ## [0.2.3] - 2026-12-16
 
 ### Fixed — Retrying writes that may have succeeded

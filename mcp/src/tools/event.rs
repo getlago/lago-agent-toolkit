@@ -32,7 +32,8 @@ pub struct GetEventArgs {
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct CreateEventArgs {
-    /// Unique identifier for this event (used for idempotency and retrieval)
+    /// Stable identifier for this event, used for idempotency and retrieval. Reuse the same value when retrying the event,
+    /// including after a timeout or a lost response, so that its usage is billed once. Use a different value for each distinct event.
     pub transaction_id: String,
     /// External customer ID - required if external_subscription_id is not provided
     pub external_customer_id: Option<String>,
