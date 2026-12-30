@@ -483,7 +483,7 @@ Retrieve a specific usage event by its transaction ID.
 Send a usage event to Lago. Events are used to track customer usage and are aggregated into invoice line items based on billable metrics.
 
 **Parameters:**
-- `transaction_id` (string, required): Unique identifier for this event (used for idempotency and retrieval)
+- `transaction_id` (string, required): Stable identifier for this event, used for idempotency and retrieval. Reuse the same value when retrying the event, including after a timeout or a lost response, so that its usage is billed once. Use a different value for each distinct event.
 - `code` (string, required): Billable metric code
 - `external_customer_id` (string, optional): External customer ID - required if external_subscription_id is not provided
 - `external_subscription_id` (string, optional): External subscription ID - required if external_customer_id is not provided

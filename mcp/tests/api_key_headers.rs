@@ -241,6 +241,32 @@ async fn writes_advertise_non_idempotency() {
 }
 
 #[tokio::test]
+async fn create_event_asks_for_a_transaction_id_that_survives_retries() {
+    let api = MockServer::start().await;
+    let (_process, url) = start_mcp(&api.uri(), None).await;
+    let body = json!({"jsonrpc":"2.0", "id":1, "method":"tools/list"});
+    let result = mcp_result(post_mcp(&url, body, &[("x-api-key", "test-key")]).await).await;
+    let tools = result["tools"].as_array().unwrap();
+    let schema = &tools.iter().find(|t| t["name"] == "create_event").unwrap()["inputSchema"];
+    assert!(
+        schema["required"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("transaction_id"))
+    );
+    let description = schema["properties"]["transaction_id"]["description"]
+        .as_str()
+        .unwrap()
+        .to_lowercase();
+    for rule in [
+        "reuse the same value when retrying",
+        "different value for each distinct event",
+    ] {
+        assert!(description.contains(rule), "{description}");
+    }
+}
+
+#[tokio::test]
 async fn api_key_headers_are_forwarded_upstream_with_precedence() {
     let api = MockServer::start().await;
     let api_url = format!("{}/api/v1", api.uri());
